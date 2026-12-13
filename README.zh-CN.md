@@ -4,9 +4,9 @@
 
 # lol-hextech-aram-damage
 
-**轻量级 Rust + Slint 英雄联盟极地大乱斗 / 海克斯大乱斗伤害局桌面计分工具**
+**专为 LOL 大乱斗 / 海克斯大乱斗「伤害局」打造：自动读取组队、2+2+1 随机分组（单人双倍）、>2/3 系数投票、赛后自动算伤害排胜负。**
 
-国服免管理员 LCU 自动同步 · 2+2+1 智能抽签 · 严格 `> 2/3` 系数投票 · 本机生涯皮肤原画实时融合 · 零外网依赖
+Rust + Slint 轻量原生桌面端 · 国服免管理员 LCU 同步 · 本机生涯皮肤原画融合 · 零外网依赖
 
 [![CI](https://github.com/gdsgzdx/lol-hextech-aram-damage/actions/workflows/ci.yml/badge.svg)](https://github.com/gdsgzdx/lol-hextech-aram-damage/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/gdsgzdx/lol-hextech-aram-damage?color=D97757)](https://github.com/gdsgzdx/lol-hextech-aram-damage/releases/latest)
@@ -67,7 +67,7 @@
 ### 方式一：直接下载预编译 Windows 可执行文件（推荐）
 
 1. 前往 [v0.4.0 Release 下载页](https://github.com/gdsgzdx/lol-hextech-aram-damage/releases/tag/v0.4.0)，下载 **`aram-desktop.exe`**（可选下载命令行排查工具 **`aram-probe.exe`**）。
-2. 直接双击运行 `aram-desktop.exe`（无黑框控制台、内置 09 号极简 ARAM 锋 A 图标）。
+2. 直接双击运行 `aram-desktop.exe`（无黑框控制台、内置 09 号极简 ARAM 锋 A 图标）。*（首次打开若弹出 Windows SmartScreen 提示，点「更多信息 → 仍要运行」即可。）*
 3. 启动英雄联盟并进入极地大乱斗、海克斯大乱斗或十人自定义大厅，软件将自动同步名单、头像与生涯皮肤原画。
 
 ### 方式二：从源码编译

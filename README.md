@@ -4,9 +4,9 @@
 
 # lol-hextech-aram-damage
 
-**Lightweight Rust + Slint desktop scorer for League of Legends ARAM & Hextech ARAM damage games**
+**Built for League of Legends ARAM & Hextech ARAM Damage Challenges — auto lobby sync, 2+2+1 random teams (2× solo), >2/3 multiplier voting, and instant post-game damage scoring.**
 
-Auto LCU lobby sync · 2+2+1 grouping · `> 2/3` multiplier voting · Live profile splash art · Zero external network
+Rust + Slint native Windows app · Zero-elevation CN LCU sync · Live profile splash art · Zero external network
 
 [![CI](https://github.com/gdsgzdx/lol-hextech-aram-damage/actions/workflows/ci.yml/badge.svg)](https://github.com/gdsgzdx/lol-hextech-aram-damage/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/gdsgzdx/lol-hextech-aram-damage?color=D97757)](https://github.com/gdsgzdx/lol-hextech-aram-damage/releases/latest)
@@ -65,7 +65,7 @@ Benchmarked on Windows 11 with a live League of Legends client, decoded `1215×7
 ### Option 1: Download Prebuilt Windows Binaries (Recommended)
 
 1. Download **`aram-desktop.exe`** (and optional CLI diagnostics tool **`aram-probe.exe`**) from the [v0.4.0 Release page](https://github.com/gdsgzdx/lol-hextech-aram-damage/releases/tag/v0.4.0).
-2. Double-click `aram-desktop.exe` — no installation, WebView2, or Node/Electron runtime required.
+2. Double-click `aram-desktop.exe` — no installation, WebView2, or Node/Electron runtime required. *(If Windows SmartScreen prompts on first launch for an unsigned binary, click **More info → Run anyway**.)*
 3. Launch League of Legends and enter an ARAM / Hextech ARAM / Custom lobby; the roster, avatars, and profile splash art sync automatically.
 
 ### Option 2: Build from Source
