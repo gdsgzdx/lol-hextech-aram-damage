@@ -19,6 +19,17 @@ Rust + Slint native Windows app · Zero-elevation CN LCU sync · Live profile sp
 
 ---
 
+## Promo Video (1080p · CN Voiceover)
+
+<div align="center">
+<a href="https://github.com/gdsgzdx/lol-hextech-aram-damage/releases/download/v0.4.0/lol-hextech-aram-damage-promo.mp4">
+  <img src="assets/promo-cover.png" alt="Watch 1080p Promo Video (00:53)" width="820" />
+</a>
+<p><em>Click the cover above to watch or download the 53s 1080p promo video (with Chinese narration &amp; subtitles).</em></p>
+</div>
+
+## Screenshots
+
 ![Dark Theme with Live Profile Splash Art](assets/preview-dark.png)
 
 | Warm Parchment Light Theme + Splash Art | Post-Match Dual-Layer Damage Comparison |

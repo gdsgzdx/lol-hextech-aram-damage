@@ -19,6 +19,17 @@ Rust + Slint 轻量原生桌面端 · 国服免管理员 LCU 同步 · 本机生
 
 ---
 
+## 宣传片预览（1080p · 中文旁白）
+
+<div align="center">
+<a href="https://github.com/gdsgzdx/lol-hextech-aram-damage/releases/download/v0.4.0/lol-hextech-aram-damage-promo.mp4">
+  <img src="assets/promo-cover.png" alt="点击观看 1080p 中文宣传片（00:53）" width="820" />
+</a>
+<p><em>点击上方封面观看或下载 53 秒 1080p 高清中文旁白宣传片。</em></p>
+</div>
+
+## 实机界面截图
+
 ![暖炭灰深色主题 + 真实 LOL 生涯皮肤原画](assets/preview-dark.png)
 
 | 暖羊皮纸浅色主题 + 生涯原画 | 赛后结算 · 双层伤害对比条 |
