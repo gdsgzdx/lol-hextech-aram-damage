@@ -1,0 +1,550 @@
+import {
+    Theme,
+    SettlementGroupItem,
+    SettlementMemberItem,
+    CircularAvatar,
+    PrimaryButton,
+    GhostButton
+} from "theme.slint";
+
+component SettlementBreakdownList inherits VerticalLayout {
+    in property <[SettlementGroupItem]> groups: [];
+
+    spacing: 10px;
+
+    // Subtle frosted legend pill so text stays 100% crisp over any splash art
+    Rectangle {
+        height: 28px;
+        border-radius: 8px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            alignment: space-between;
+
+            Text {
+                text: "分组计分明细与双层伤害对比";
+                color: Theme.text-secondary;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            HorizontalLayout {
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 14px;
+                            height: 5px;
+                            border-radius: 2.5px;
+                            background: Theme.bar-raw;
+                        }
+                    }
+                    Text {
+                        text: "原始对英雄伤害占比";
+                        color: Theme.text-secondary;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 14px;
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Theme.accent;
+                        }
+                    }
+                    Text {
+                        text: "系数 / 双倍后最终计分占比";
+                        color: Theme.text-primary;
+                        font-size: 11px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    for g in root.groups: Rectangle {
+        border-radius: 12px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: g.winner ? Theme.accent-border : Theme.border;
+
+        VerticalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 0px;
+
+            // Group header
+            HorizontalLayout {
+                padding-bottom: 7px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: g.rank-label;
+                        color: g.winner ? Theme.accent-text : Theme.text-muted;
+                        font-size: 12.5px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: g.group-label;
+                        color: Theme.text-primary;
+                        font-size: 14.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    if g.multiplier > 1: Rectangle {
+                        height: 20px;
+                        border-radius: 6px;
+                        background: Theme.accent-soft;
+                        border-width: 1px;
+                        border-color: Theme.accent-border;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: "×2 单人双倍";
+                                color: Theme.accent-text;
+                                font-size: 11px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: g.points-text;
+                    color: g.winner ? Theme.accent-text : Theme.text-primary;
+                    font-size: 15.5px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.border-subtle;
+            }
+
+            // Member rows
+            for m[idx] in g.members: VerticalLayout {
+                spacing: 0px;
+
+                if idx > 0: Rectangle {
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                Rectangle {
+                    height: 39px;
+                    background: transparent;
+
+                    HorizontalLayout {
+                        spacing: 14px;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            horizontal-stretch: 1;
+
+                            VerticalLayout {
+                                alignment: center;
+                                CircularAvatar {
+                                    avatar-size: 28px;
+                                    has-avatar: m.has-avatar;
+                                    avatar-image: m.avatar;
+                                    initial: m.initial;
+                                    has-champ: m.has-champ;
+                                    champ-image: m.champ-icon;
+                                    accent-ring: m.factor-boosted;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: m.name;
+                                    color: Theme.text-primary;
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: m.champion-label;
+                                    color: Theme.text-muted;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            width: 110px;
+                            alignment: center;
+                            Text {
+                                text: m.raw-damage-text;
+                                color: Theme.text-secondary;
+                                font-size: 13px;
+                                horizontal-alignment: right;
+                            }
+                        }
+
+                        VerticalLayout {
+                            width: 108px;
+                            alignment: center;
+                            Text {
+                                text: m.multiplier-text;
+                                color: m.factor-boosted ? Theme.accent-text : Theme.text-muted;
+                                font-size: 12.5px;
+                                font-weight: m.factor-boosted ? 600 : 400;
+                                horizontal-alignment: right;
+                            }
+                        }
+
+                        VerticalLayout {
+                            width: 124px;
+                            alignment: center;
+                            Text {
+                                text: m.points-text;
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 600;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Dual-layer damage comparison bar (bottom warm gray = raw share, top terracotta/charcoal = final weighted share)
+            VerticalLayout {
+                padding-top: 7px;
+                spacing: 4px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: g.is-boosted-group
+                            ? "原始合计 " + g.raw-total-text + "  →  加成后计分 " + g.points-text
+                            : "原始合计 " + g.raw-total-text + "  ·  无额外系数加成";
+                        color: g.is-boosted-group ? Theme.text-secondary : Theme.text-muted;
+                        font-size: 11px;
+                    }
+                    Text {
+                        text: g.winner ? "本场最高计分" : "对比基准";
+                        color: g.winner ? Theme.accent-text : Theme.text-muted;
+                        font-size: 11px;
+                        font-weight: g.winner ? 600 : 400;
+                    }
+                }
+
+                // Top layer: Final weighted damage score bar
+                Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.bar-track;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        height: 6px;
+                        width: max(6px, parent.width * g.final-ratio);
+                        border-radius: 3px;
+                        background: (g.winner || g.is-boosted-group) ? Theme.accent : Theme.bar-final-normal;
+                    }
+                }
+
+                // Bottom layer: Raw damage to champions bar (same scale!)
+                Rectangle {
+                    height: 4.5px;
+                    border-radius: 2.25px;
+                    background: Theme.bar-track;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        height: 4.5px;
+                        width: max(4px, parent.width * g.raw-ratio);
+                        border-radius: 2.25px;
+                        background: Theme.bar-raw;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SettlementView inherits Rectangle {
+    in property <bool> has-settlement: false;
+    in property <bool> is-remake: false;
+    in property <string> header-text: "";
+    in property <string> hero-group-label: "";
+    in property <string> hero-score-text: "";
+    in property <string> hero-subtitle: "";
+    in property <[SettlementMemberItem]> hero-members: [];
+    in property <[SettlementGroupItem]> blue-groups: [];
+    in property <[SettlementGroupItem]> red-groups: [];
+
+    property <int> side-tab: 0;
+
+    callback open-manual-damage;
+    callback copy-match-summary;
+
+    background: transparent;
+
+    VerticalLayout {
+        padding-left: 36px;
+        padding-right: 36px;
+        padding-top: 16px;
+        padding-bottom: 14px;
+        spacing: 12px;
+
+        // Top action row
+        HorizontalLayout {
+            height: 40px;
+            alignment: space-between;
+
+            Rectangle {
+                border-radius: Theme.light-backdrop-active ? 10px : 0px;
+                background: Theme.light-backdrop-plate;
+                border-width: Theme.light-backdrop-active ? 1px : 0px;
+                border-color: Theme.light-backdrop-plate-border;
+
+                HorizontalLayout {
+                    padding-left: Theme.light-backdrop-active ? 14px : 0px;
+                    padding-right: Theme.light-backdrop-active ? 14px : 0px;
+                    spacing: 16px;
+                    Text {
+                        text: root.has-settlement ? root.header-text : "本局赛后结算";
+                        color: Theme.text-primary;
+                        font-size: 21px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    if root.has-settlement && root.red-groups.length > 0: HorizontalLayout {
+                        spacing: 8px;
+                        padding-top: 4px;
+                        GhostButton {
+                            label: "蓝方战报";
+                            active: root.side-tab == 0;
+                            btn-height: 28px;
+                            clicked => { root.side-tab = 0; }
+                        }
+                        GhostButton {
+                            label: "红方战报";
+                            active: root.side-tab == 1;
+                            btn-height: 28px;
+                            clicked => { root.side-tab = 1; }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                GhostButton {
+                    label: "录入 / 重开";
+                    active: true;
+                    btn-height: 36px;
+                    clicked => { root.open-manual-damage(); }
+                }
+                PrimaryButton {
+                    label: "复制战绩";
+                    enabled: root.has-settlement;
+                    btn-height: 36px;
+                    clicked => { root.copy-match-summary(); }
+                }
+            }
+        }
+
+        // Empty state
+        if !root.has-settlement: Rectangle {
+            vertical-stretch: 1;
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                Text {
+                    text: "暂无本局结算记录";
+                    color: Theme.text-primary;
+                    font-size: 18px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "对局结束后自动采集国服伤害，也可点击右上角「录入 / 重开」手动结算";
+                    color: Theme.text-secondary;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    padding-top: 8px;
+                    PrimaryButton {
+                        label: "手动录入伤害";
+                        clicked => { root.open-manual-damage(); }
+                    }
+                }
+            }
+        }
+
+        // Remake notice banner
+        if root.has-settlement && root.is-remake: Rectangle {
+            vertical-stretch: 1;
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                Text {
+                    text: "本局已判定重开作废";
+                    color: Theme.amber;
+                    font-size: 22px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "不计入场次与胜场，当前房间已通过的个人系数完整保留";
+                    color: Theme.text-secondary;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // Hero Champion Banner + Dual-Layer Breakdown
+        if root.has-settlement && !root.is-remake: VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+
+            // Claude Editorial Hero Spotlight Banner
+            Rectangle {
+                height: 82px;
+                border-radius: 14px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.accent-border;
+
+                Rectangle {
+                    x: 24px;
+                    y: 0px;
+                    width: parent.width - 48px;
+                    height: 2px;
+                    border-radius: 1px;
+                    background: Theme.accent;
+                }
+
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 18px;
+                        alignment: start;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            for m in root.hero-members: VerticalLayout {
+                                alignment: center;
+                                CircularAvatar {
+                                    avatar-size: 50px;
+                                    has-avatar: m.has-avatar;
+                                    avatar-image: m.avatar;
+                                    initial: m.initial;
+                                    accent-ring: true;
+                                    has-champ: m.has-champ;
+                                    champ-image: m.champ-icon;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: "第 1 名 · 本局胜出";
+                                color: Theme.accent;
+                                font-size: 12px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: root.hero-group-label;
+                                color: Theme.text-primary;
+                                font-size: 20px;
+                                font-weight: 700;
+                            }
+                            Text {
+                                text: root.hero-subtitle;
+                                color: Theme.text-secondary;
+                                font-size: 12px;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: root.hero-score-text;
+                            color: Theme.text-primary;
+                            font-size: 34px;
+                            font-weight: 700;
+                            horizontal-alignment: right;
+                        }
+                        Text {
+                            text: "最终计分伤害";
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: breakdown-box.preferred-height;
+
+                breakdown-box := VerticalLayout {
+                    width: parent.width;
+                    padding-bottom: 12px;
+
+                    if root.red-groups.length == 0 || root.side-tab == 0: SettlementBreakdownList {
+                        groups: root.blue-groups;
+                    }
+                    if root.red-groups.length > 0 && root.side-tab == 1: SettlementBreakdownList {
+                        groups: root.red-groups;
+                    }
+                }
+            }
+        }
+    }
+}

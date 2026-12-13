@@ -1,0 +1,496 @@
+export global Theme {
+    // true = Claude Warm Charcoal Dark (default), false = Claude Warm Parchment Light
+    in-out property <bool> dark-theme: true;
+    // 0 = 柔和氛围 (default), 1 = 清晰原画, 2 = 纯色极简
+    in-out property <int> backdrop-mode: 0;
+    in-out property <bool> has-backdrop: false;
+
+    out property <bool> light-backdrop-active: !root.dark-theme && root.has-backdrop && root.backdrop-mode != 2;
+
+    out property <color> bg: root.dark-theme ? #262624 : #FAF9F5;
+    out property <color> bg-topbar: root.dark-theme
+        ? (root.has-backdrop && root.backdrop-mode != 2 ? rgba(38, 38, 36, 0.80) : #262624)
+        : (root.has-backdrop && root.backdrop-mode != 2 ? rgba(250, 249, 245, 0.80) : #FAF9F5);
+
+    out property <color> surface: root.dark-theme
+        ? (root.backdrop-mode == 2 || !root.has-backdrop ? #30302E
+            : root.backdrop-mode == 1 ? rgba(48, 48, 46, 0.78)
+            : rgba(48, 48, 46, 0.88))
+        : (root.backdrop-mode == 2 || !root.has-backdrop ? #FFFFFF
+            : root.backdrop-mode == 1 ? rgba(255, 255, 255, 0.82)
+            : rgba(255, 255, 255, 0.88));
+
+    out property <color> surface-solid: root.dark-theme ? #30302E : #FFFFFF;
+    out property <color> surface-secondary: root.dark-theme
+        ? (root.backdrop-mode == 2 || !root.has-backdrop ? #1F1F1D : rgba(31, 31, 29, 0.85))
+        : (root.backdrop-mode == 2 || !root.has-backdrop ? #F3F1EB : rgba(243, 241, 235, 0.88));
+
+    // Subtle warm-parchment local reading plate for light-mode titles/hints over vivid splash art
+    out property <color> light-backdrop-plate: root.light-backdrop-active
+        ? (root.backdrop-mode == 1 ? rgba(250, 249, 245, 0.86) : rgba(250, 249, 245, 0.84))
+        : transparent;
+    out property <color> light-backdrop-plate-border: root.light-backdrop-active
+        ? rgba(26, 25, 24, 0.13)
+        : transparent;
+
+    out property <color> surface-hover: root.dark-theme
+        ? rgba(60, 59, 55, 0.92)
+        : rgba(245, 243, 237, 0.96);
+    out property <color> surface-pressed: root.dark-theme ? #44433E : #EAE7DE;
+
+    out property <color> border: root.dark-theme
+        ? rgba(242, 240, 234, 0.13)
+        : (root.light-backdrop-active ? rgba(26, 25, 24, 0.15) : rgba(26, 25, 24, 0.11));
+    out property <color> border-subtle: root.dark-theme
+        ? rgba(242, 240, 234, 0.08)
+        : rgba(26, 25, 24, 0.07);
+    out property <color> border-strong: root.dark-theme
+        ? rgba(242, 240, 234, 0.22)
+        : (root.light-backdrop-active ? rgba(26, 25, 24, 0.22) : rgba(26, 25, 24, 0.18));
+
+    out property <color> text-primary: root.dark-theme ? #F2F0EA : #1A1918;
+    out property <color> text-secondary: root.dark-theme ? #B8B5AC : #4B4944;
+    out property <color> text-muted: root.dark-theme ? #949188 : #6A6760;
+
+    // Signature Anthropic Terracotta accent
+    out property <color> accent: #D97757;
+    out property <color> accent-text: root.dark-theme ? #E08263 : #C25937;
+    out property <color> accent-hover: #E38667;
+    out property <color> accent-pressed: #C46546;
+    out property <color> accent-fg: #FAF9F5;
+    out property <color> accent-soft: root.dark-theme
+        ? rgba(217, 119, 87, 0.18)
+        : rgba(217, 119, 87, 0.14);
+    out property <color> accent-border: root.dark-theme
+        ? rgba(217, 119, 87, 0.48)
+        : rgba(194, 89, 55, 0.44);
+
+    // Status & chart colors
+    out property <color> online: root.dark-theme ? #68B894 : #2E7D5B;
+    out property <color> online-soft: root.dark-theme
+        ? rgba(104, 184, 148, 0.16)
+        : rgba(46, 125, 91, 0.12);
+    out property <color> amber: root.dark-theme ? #DFA65B : #B87822;
+    out property <color> red: root.dark-theme ? #E0736B : #C94D46;
+    out property <color> red-soft: root.dark-theme
+        ? rgba(224, 115, 107, 0.16)
+        : rgba(201, 77, 70, 0.12);
+
+    out property <color> bar-track: root.dark-theme
+        ? rgba(242, 240, 234, 0.08)
+        : rgba(26, 25, 24, 0.08);
+    out property <color> bar-raw: root.dark-theme
+        ? rgba(184, 181, 172, 0.46)
+        : rgba(94, 92, 86, 0.34);
+    out property <color> bar-final-normal: root.dark-theme
+        ? rgba(242, 240, 234, 0.72)
+        : rgba(48, 48, 46, 0.78);
+
+    out property <color> avatar-fallback-top: root.dark-theme ? #3F3E3A : #EFECE3;
+    out property <color> avatar-fallback-bottom: root.dark-theme ? #2B2B28 : #E2DDD1;
+    out property <color> modal-scrim: root.dark-theme
+        ? rgba(18, 18, 16, 0.62)
+        : rgba(26, 25, 24, 0.36);
+
+    out property <color> team-blue: root.dark-theme ? #6F9CEB : #3B6FD4;
+    out property <color> team-red: root.dark-theme ? #DE7872 : #C9504A;
+}
+
+export struct MemberItem {
+    seat: int,
+    name: string,
+    initial: string,
+    side: int,
+    is-host: bool,
+    factor-text: string,
+    factor-boosted: bool,
+    has-avatar: bool,
+    avatar: image,
+}
+
+export struct GroupMemberItem {
+    seat: int,
+    name: string,
+    initial: string,
+    factor-text: string,
+    factor-boosted: bool,
+    is-host: bool,
+    has-avatar: bool,
+    avatar: image,
+}
+
+export struct GroupCardItem {
+    group-label: string,
+    side: int,
+    multiplier: int,
+    member-count-text: string,
+    members: [GroupMemberItem],
+}
+
+export struct VoterItem {
+    seat: int,
+    name: string,
+    initial: string,
+    is-host: bool,
+    is-excluded: bool,
+    ballot-state: int, // 0=pending, 1=yes, 2=no
+    has-avatar: bool,
+    avatar: image,
+}
+
+export struct DamageInputItem {
+    seat: int,
+    name: string,
+    initial: string,
+    side: int,
+    champion-label: string,
+    factor-text: string,
+    damage-text: string,
+    has-avatar: bool,
+    avatar: image,
+}
+
+export struct SettlementMemberItem {
+    name: string,
+    initial: string,
+    champion-label: string,
+    raw-damage-text: string,
+    multiplier-text: string,
+    points-text: string,
+    factor-boosted: bool,
+    has-avatar: bool,
+    avatar: image,
+    has-champ: bool,
+    champ-icon: image,
+}
+
+export struct SettlementGroupItem {
+    group-label: string,
+    rank-label: string,
+    side: int,
+    multiplier: int,
+    points-text: string,
+    raw-total-text: string,
+    raw-ratio: float,
+    final-ratio: float,
+    is-boosted-group: bool,
+    winner: bool,
+    members: [SettlementMemberItem],
+}
+
+export struct SessionStatItem {
+    rank: int,
+    name: string,
+    initial: string,
+    side: int,
+    is-host: bool,
+    factor-text: string,
+    factor-boosted: bool,
+    games-text: string,
+    wins-rate-text: string,
+    avg-raw-text: string,
+    max-raw-text: string,
+    has-avatar: bool,
+    avatar: image,
+}
+
+export struct HistoryRowItem {
+    round-label: string,
+    mode-label: string,
+    is-remake: bool,
+    from-lcu: bool,
+    summary-text: string,
+}
+
+export component CircularAvatar inherits Rectangle {
+    in property <length> avatar-size: 48px;
+    in property <bool> has-avatar: false;
+    in property <image> avatar-image;
+    in property <string> initial: "?";
+    in property <bool> is-host: false;
+    in property <bool> accent-ring: false;
+    in property <bool> has-champ: false;
+    in property <image> champ-image;
+
+    width: root.avatar-size;
+    height: root.avatar-size;
+    background: transparent;
+
+    Rectangle {
+        width: root.avatar-size;
+        height: root.avatar-size;
+        border-radius: root.avatar-size / 2;
+        background: root.has-avatar ? Theme.surface-secondary
+            : @linear-gradient(145deg, Theme.avatar-fallback-top 0%, Theme.avatar-fallback-bottom 100%);
+        border-width: root.accent-ring ? 1.5px : 1px;
+        border-color: root.accent-ring ? Theme.accent-border : Theme.border-strong;
+
+        if root.has-avatar: Image {
+            source: root.avatar-image;
+            width: root.avatar-size - 3px;
+            height: root.avatar-size - 3px;
+            x: 1.5px;
+            y: 1.5px;
+            image-fit: cover;
+        }
+
+        if !root.has-avatar: Text {
+            text: root.initial;
+            color: Theme.text-primary;
+            font-size: root.avatar-size * 0.4;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Subtle circular host crown dot (bottom-right)
+    if root.is-host && !root.has-champ: Rectangle {
+        property <length> badge-size: max(15px, root.avatar-size * 0.34);
+        width: badge-size;
+        height: badge-size;
+        x: root.avatar-size - badge-size + 2px;
+        y: root.avatar-size - badge-size + 2px;
+        border-radius: badge-size / 2;
+        background: Theme.accent;
+        border-width: 2px;
+        border-color: Theme.surface-solid;
+
+        Path {
+            width: badge-size * 0.54;
+            height: badge-size * 0.50;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 12;
+            viewbox-height: 10;
+            fill: Theme.accent-fg;
+            MoveTo { x: 1; y: 8.5; }
+            LineTo { x: 1.8; y: 2.8; }
+            LineTo { x: 4.5; y: 5.5; }
+            LineTo { x: 6; y: 1.5; }
+            LineTo { x: 7.5; y: 5.5; }
+            LineTo { x: 10.2; y: 2.8; }
+            LineTo { x: 11; y: 8.5; }
+            Close {}
+        }
+    }
+
+    // Champion icon mini badge (bottom-right, for settlement)
+    if root.has-champ: Rectangle {
+        property <length> badge-size: max(18px, root.avatar-size * 0.44);
+        width: badge-size;
+        height: badge-size;
+        x: root.avatar-size - badge-size + 3px;
+        y: root.avatar-size - badge-size + 3px;
+        border-radius: badge-size / 2;
+        background: Theme.surface-solid;
+        border-width: 1.5px;
+        border-color: Theme.surface-solid;
+
+        Image {
+            source: root.champ-image;
+            width: parent.width - 3px;
+            height: parent.height - 3px;
+            x: 1.5px;
+            y: 1.5px;
+            image-fit: cover;
+        }
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <length> btn-height: 36px;
+    callback clicked;
+
+    height: root.btn-height;
+    min-width: 96px;
+    border-radius: 8px;
+    background: !root.enabled ? Theme.surface-secondary
+        : ta.pressed ? Theme.accent-pressed
+        : ta.has-hover ? Theme.accent-hover
+        : Theme.accent;
+    border-width: root.enabled ? 0px : 1px;
+    border-color: Theme.border;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.accent-fg : Theme.text-muted;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component GhostButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> accent: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    in property <bool> on-backdrop: false;
+    in property <length> btn-height: 34px;
+    callback clicked;
+
+    height: root.btn-height;
+    border-radius: 7px;
+    background: !root.enabled ? (root.on-backdrop ? Theme.light-backdrop-plate : transparent)
+        : ta.pressed ? Theme.surface-pressed
+        : root.accent ? (ta.has-hover ? Theme.accent-soft : Theme.accent-soft)
+        : ta.has-hover ? Theme.surface-hover
+        : root.active ? Theme.surface-secondary
+        : root.on-backdrop ? Theme.light-backdrop-plate
+        : transparent;
+    border-width: ((root.active || root.accent || ta.has-hover) && root.enabled) || (root.on-backdrop && Theme.light-backdrop-active) ? 1px : 0px;
+    border-color: root.accent ? Theme.accent-border
+        : root.danger && ta.has-hover ? Theme.red
+        : (root.on-backdrop && Theme.light-backdrop-active && !root.active && !ta.has-hover) ? Theme.border
+        : Theme.border-strong;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: !root.enabled ? Theme.text-muted
+                : root.danger ? Theme.red
+                : root.accent ? Theme.accent
+                : (root.active || ta.has-hover) ? Theme.text-primary
+                : Theme.text-secondary;
+            font-size: 13px;
+            font-weight: (root.active || root.accent) ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component StepChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    height: 30px;
+    horizontal-stretch: 1;
+    border-radius: 7px;
+    background: root.selected ? Theme.accent
+        : !root.enabled ? Theme.surface-secondary
+        : ta.pressed ? Theme.surface-pressed
+        : ta.has-hover ? Theme.surface-hover
+        : Theme.surface-secondary;
+    border-width: 1px;
+    border-color: root.selected ? Theme.accent : Theme.border;
+    animate background { duration: 100ms; }
+
+    Text {
+        text: root.label;
+        color: root.selected ? Theme.accent-fg
+            : !root.enabled ? Theme.text-muted
+            : Theme.text-primary;
+        font-size: 12px;
+        font-weight: root.selected ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ThemeToggleButton inherits Rectangle {
+    callback toggled;
+
+    height: 32px;
+    border-radius: 8px;
+    background: ta.pressed ? Theme.surface-pressed
+        : ta.has-hover ? Theme.surface-hover
+        : Theme.surface-secondary;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-strong : Theme.border;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 12px;
+        spacing: 7px;
+        alignment: center;
+
+        // Crisp vector Sun (in dark mode -> switch to parchment) or Moon (in light mode -> switch to charcoal)
+        VerticalLayout {
+            alignment: center;
+            if Theme.dark-theme: Path {
+                width: 13px;
+                height: 13px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                stroke: Theme.accent;
+                stroke-width: 1.5px;
+                fill: transparent;
+                // Center sun circle
+                MoveTo { x: 11; y: 8; }
+                ArcTo { x: 5; y: 8; radius-x: 3; radius-y: 3; }
+                ArcTo { x: 11; y: 8; radius-x: 3; radius-y: 3; }
+                // 4 cardinal rays
+                MoveTo { x: 8; y: 1.5; }
+                LineTo { x: 8; y: 3.3; }
+                MoveTo { x: 8; y: 12.7; }
+                LineTo { x: 8; y: 14.5; }
+                MoveTo { x: 1.5; y: 8; }
+                LineTo { x: 3.3; y: 8; }
+                MoveTo { x: 12.7; y: 8; }
+                LineTo { x: 14.5; y: 8; }
+            }
+
+            if !Theme.dark-theme: Path {
+                width: 13px;
+                height: 13px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                stroke: Theme.accent;
+                stroke-width: 1.5px;
+                fill: transparent;
+                MoveTo { x: 12.5; y: 10.2; }
+                ArcTo { x: 5.8; y: 3.5; radius-x: 5.2; radius-y: 5.2; large-arc: true; sweep: true; }
+                ArcTo { x: 12.5; y: 10.2; radius-x: 4.2; radius-y: 4.2; large-arc: false; sweep: false; }
+                Close {}
+            }
+        }
+
+        Text {
+            text: Theme.dark-theme ? "暖羊皮纸" : "暖炭灰";
+            color: Theme.text-primary;
+            font-size: 12px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}

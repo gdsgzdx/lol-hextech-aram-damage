@@ -1,0 +1,1540 @@
+import {
+    Theme,
+    MemberItem,
+    GroupCardItem,
+    GroupMemberItem,
+    VoterItem,
+    CircularAvatar,
+    PrimaryButton,
+    GhostButton,
+    StepChip
+} from "theme.slint";
+
+component ModeTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    height: 30px;
+    background: transparent;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        Text {
+            text: root.label;
+            color: root.selected ? Theme.text-primary
+                : ta.has-hover ? Theme.text-secondary
+                : Theme.text-muted;
+            font-size: 13px;
+            font-weight: root.selected ? 600 : 400;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            height: 2px;
+            border-radius: 1px;
+            background: root.selected ? Theme.accent : transparent;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component WorkflowStepItem inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> done: false;
+
+    spacing: 6px;
+    alignment: start;
+
+    if root.active: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 5px;
+            height: 5px;
+            border-radius: 2.5px;
+            background: Theme.accent;
+        }
+    }
+
+    Text {
+        text: root.label;
+        color: root.active ? Theme.accent-text
+            : root.done ? Theme.text-secondary
+            : Theme.text-muted;
+        font-size: 12px;
+        font-weight: root.active ? 600 : 400;
+        vertical-alignment: center;
+    }
+}
+
+component FactorSlider inherits Rectangle {
+    in property <int> value-hundredths: 120; // 100..=500
+    in property <bool> enabled: true;
+    callback value-changed(int);
+
+    property <float> ratio: clamp((root.value-hundredths - 100) / 400.0, 0.0, 1.0);
+
+    height: 28px;
+    horizontal-stretch: 1;
+    background: transparent;
+
+    // Background track
+    track := Rectangle {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: max(40px, parent.width - 16px);
+        height: 5px;
+        border-radius: 2.5px;
+        background: Theme.bar-track;
+
+        // Filled terracotta portion
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            height: 5px;
+            width: parent.width * root.ratio;
+            border-radius: 2.5px;
+            background: root.enabled ? Theme.accent : Theme.text-muted;
+        }
+    }
+
+    // Thumb knob
+    Rectangle {
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        x: track.x + track.width * root.ratio - 8px;
+        y: (parent.height - self.height) / 2;
+        background: root.enabled ? Theme.accent : Theme.text-muted;
+        border-width: 2px;
+        border-color: Theme.surface-solid;
+    }
+
+    slider-ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        pointer-event(ev) => {
+            if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                root.value-changed(
+                    clamp(100 + Math.round(clamp((self.mouse-x - track.x) / max(1px, track.width), 0.0, 1.0) * 80.0) * 5, 100, 500)
+                );
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.value-changed(
+                    clamp(100 + Math.round(clamp((self.mouse-x - track.x) / max(1px, track.width), 0.0, 1.0) * 80.0) * 5, 100, 500)
+                );
+            }
+        }
+    }
+}
+
+component StagePlayerRow inherits Rectangle {
+    in property <GroupMemberItem> member;
+    in property <bool> compact: false;
+    in property <bool> selected: false;
+    callback clicked(int);
+
+    height: root.compact ? 54px : 74px;
+    border-radius: 10px;
+    background: root.selected ? Theme.accent-soft
+        : ta.pressed ? Theme.surface-pressed
+        : ta.has-hover ? Theme.surface-hover
+        : transparent;
+    border-width: root.selected ? 1px : 0px;
+    border-color: Theme.accent-border;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: root.compact ? 10px : 14px;
+        padding-right: root.compact ? 10px : 12px;
+        spacing: root.compact ? 10px : 14px;
+
+        VerticalLayout {
+            alignment: center;
+            CircularAvatar {
+                avatar-size: root.compact ? 34px : 46px;
+                has-avatar: root.member.has-avatar;
+                avatar-image: root.member.avatar;
+                initial: root.member.initial;
+                is-host: root.member.is-host;
+                accent-ring: root.member.factor-boosted || root.selected;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.member.name;
+                color: Theme.text-primary;
+                font-size: root.compact ? 13.5px : 15px;
+                font-weight: 600;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if root.member.is-host: Text {
+                    text: "房主";
+                    color: Theme.accent-text;
+                    font-size: 11px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if root.member.factor-boosted: Text {
+                    text: root.member.factor-text + " 加成";
+                    color: Theme.accent-text;
+                    font-size: 11.5px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                if !root.member.is-host && !root.member.factor-boosted: Text {
+                    text: "×1.00 标准";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Explicit understated "调系数" pill button on right
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: root.compact ? 24px : 26px;
+                border-radius: 6px;
+                background: (ta.has-hover || root.selected || root.member.factor-boosted)
+                    ? Theme.accent-soft
+                    : Theme.surface-secondary;
+                border-width: 1px;
+                border-color: (ta.has-hover || root.selected || root.member.factor-boosted)
+                    ? Theme.accent-border
+                    : Theme.border;
+                animate background { duration: 100ms; }
+
+                HorizontalLayout {
+                    padding-left: 9px;
+                    padding-right: 9px;
+                    alignment: center;
+                    Text {
+                        text: "调系数";
+                        color: (ta.has-hover || root.selected || root.member.factor-boosted)
+                            ? Theme.accent-text
+                            : Theme.text-secondary;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(root.member.seat); }
+    }
+}
+
+component FivePlayerGroupPanel inherits Rectangle {
+    in property <GroupCardItem> card;
+    in property <bool> condensed: false;
+    in property <bool> is-shuffling: false;
+    in property <int> shuffle-tick: 0;
+    in property <int> card-index: 0;
+    in property <int> selected-seat: -1;
+    callback open-player-vote(int);
+
+    property <bool> is-solo-bonus: root.card.multiplier > 1;
+    property <bool> lift-now: root.is-shuffling && mod(root.shuffle-tick + root.card-index, 2) == 1;
+
+    horizontal-stretch: 1;
+    height: root.condensed ? 228px : 336px;
+    border-radius: 14px;
+    background: Theme.surface;
+    border-width: (root.is-solo-bonus || root.is-shuffling) ? 1.5px : 1px;
+    border-color: root.is-shuffling ? Theme.accent-border
+        : root.is-solo-bonus ? Theme.accent-border
+        : Theme.border;
+    animate height { duration: 160ms; }
+
+    // Terracotta soft glow top bar on solo ×2 card
+    if root.is-solo-bonus && !root.is-shuffling: Rectangle {
+        x: 20px;
+        y: 0px;
+        width: parent.width - 40px;
+        height: 2.5px;
+        border-radius: 1.25px;
+        background: Theme.accent;
+    }
+
+    VerticalLayout {
+        padding-top: root.condensed ? (root.lift-now ? 11px : 14px) : (root.lift-now ? 18px : 22px);
+        padding-bottom: root.condensed ? 12px : 18px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 0px;
+        animate padding-top { duration: 75ms; }
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-bottom: root.condensed ? 10px : 14px;
+            alignment: space-between;
+
+            Text {
+                text: root.card.group-label;
+                color: Theme.text-primary;
+                font-size: root.condensed ? 16px : 18px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            if root.is-solo-bonus: Rectangle {
+                height: 22px;
+                border-radius: 6px;
+                background: Theme.accent-soft;
+                border-width: 1px;
+                border-color: Theme.accent-border;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text {
+                        text: "×2 单人双倍";
+                        color: Theme.accent;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            if !root.is-solo-bonus: Text {
+                text: root.is-shuffling ? "洗牌中..." : root.card.member-count-text;
+                color: root.is-shuffling ? Theme.accent : Theme.text-muted;
+                font-size: 12px;
+                font-weight: root.is-shuffling ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        VerticalLayout {
+            vertical-stretch: 1;
+            padding-top: root.condensed ? 8px : 14px;
+            padding-bottom: root.condensed ? 4px : 10px;
+            spacing: root.condensed ? 6px : 10px;
+            alignment: start;
+
+            for m in root.card.members: StagePlayerRow {
+                member: m;
+                compact: root.condensed;
+                selected: root.selected-seat == m.seat;
+                clicked(seat) => { root.open-player-vote(seat); }
+            }
+        }
+
+        if !root.condensed: HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 6px;
+            Text {
+                text: root.is-solo-bonus ? "单人出战 · 赛后计分自动双倍" : "双人同组 · 伤害合计计分";
+                color: root.is-solo-bonus ? Theme.accent : Theme.text-muted;
+                font-size: 11px;
+            }
+        }
+    }
+}
+
+component TenPlayerSideColumn inherits Rectangle {
+    in property <string> side-title;
+    in property <color> accent-color;
+    in property <[GroupCardItem]> groups;
+    in property <int> selected-seat: -1;
+    callback open-player-vote(int);
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    border-radius: 14px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 2px;
+        background: root.accent-color;
+    }
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: root.side-title;
+                color: Theme.text-primary;
+                font-size: 15px;
+                font-weight: 700;
+            }
+            Text {
+                text: "2 + 2 + 1";
+                color: Theme.text-muted;
+                font-size: 12px;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: ten-groups-box.preferred-height;
+
+            ten-groups-box := VerticalLayout {
+                width: parent.width;
+                spacing: 4px;
+
+                for g[idx] in root.groups: VerticalLayout {
+                    spacing: 4px;
+
+                    if idx > 0: Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+
+                    HorizontalLayout {
+                        padding-top: idx > 0 ? 6px : 0px;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        alignment: space-between;
+
+                        Text {
+                            text: g.group-label;
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            font-weight: 600;
+                        }
+                        if g.multiplier > 1: Text {
+                            text: "×2 单人双倍";
+                            color: Theme.accent;
+                            font-size: 11px;
+                            font-weight: 600;
+                        }
+                    }
+
+                    for m in g.members: StagePlayerRow {
+                        member: m;
+                        compact: true;
+                        selected: root.selected-seat == m.seat;
+                        clicked(seat) => { root.open-player-vote(seat); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component SoloExperienceCard inherits Rectangle {
+    in property <MemberItem> member;
+    in property <bool> condensed: false;
+    in property <bool> is-rules-locked: false;
+    in property <bool> has-drawn-groups: false;
+    in property <bool> is-in-game-locked: false;
+    callback open-player-vote(int);
+
+    property <bool> accent-active: root.has-drawn-groups || root.member.factor-boosted;
+
+    width: 460px;
+    height: root.condensed ? 236px : 338px;
+    border-radius: 16px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: root.accent-active ? Theme.accent-border : Theme.border;
+    animate height { duration: 160ms; }
+
+    if root.accent-active: Rectangle {
+        x: 28px;
+        y: 0px;
+        width: parent.width - 56px;
+        height: 2.5px;
+        border-radius: 1.25px;
+        background: Theme.accent;
+    }
+
+    VerticalLayout {
+        padding-left: 30px;
+        padding-right: 30px;
+        padding-top: root.condensed ? 16px : 24px;
+        padding-bottom: root.condensed ? 16px : 24px;
+        spacing: root.condensed ? 10px : 16px;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: root.is-in-game-locked ? Theme.amber
+                        : root.has-drawn-groups ? Theme.online
+                        : Theme.accent;
+                }
+            }
+
+            Text {
+                text: root.is-in-game-locked ? "对局进行中 · 赛后自动采集伤害"
+                    : root.has-drawn-groups ? "本局已锁定 · 个人赛等待结算"
+                    : "单人体验 · 大厅加人将自动无缝切换多人分组";
+                color: Theme.text-secondary;
+                font-size: 12px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            height: root.condensed ? 116px : 162px;
+            border-radius: 12px;
+            background: solo-card-ta.pressed ? Theme.surface-pressed
+                : solo-card-ta.has-hover ? Theme.surface-hover
+                : transparent;
+            animate background { duration: 120ms; }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: root.condensed ? 6px : 10px;
+
+                HorizontalLayout {
+                    alignment: center;
+                    CircularAvatar {
+                        avatar-size: root.condensed ? 54px : 80px;
+                        has-avatar: root.member.has-avatar;
+                        avatar-image: root.member.avatar;
+                        initial: root.member.initial;
+                        is-host: root.member.is-host;
+                        accent-ring: root.accent-active;
+                    }
+                }
+
+                Text {
+                    text: root.member.name;
+                    color: Theme.text-primary;
+                    font-size: root.condensed ? 17px : 20px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+
+                if !root.condensed: HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 24px;
+                        border-radius: 6px;
+                        background: Theme.accent-soft;
+                        border-width: 1px;
+                        border-color: Theme.accent-border;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            Text {
+                                text: root.is-rules-locked ? "当前已锁定 · 解锁后可调系数" : "调系数（1/1 即刻生效）";
+                                color: Theme.accent;
+                                font-size: 11px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            solo-card-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-player-vote(root.member.seat); }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        HorizontalLayout {
+            height: 40px;
+            spacing: 0px;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: "个人系数";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: root.member.factor-text;
+                    color: root.member.factor-boosted ? Theme.accent : Theme.text-primary;
+                    font-size: 16px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 1px;
+                    height: 24px;
+                    background: Theme.border-subtle;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: "计分倍率";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "×1 独立计分";
+                    color: Theme.text-primary;
+                    font-size: 14px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component ClaudeFactorBottomCard inherits Rectangle {
+    in property <string> target-name: "";
+    in property <string> target-initial: "?";
+    in property <bool> target-has-avatar: false;
+    in property <image> target-avatar;
+    in property <string> target-current-factor: "×1.00";
+    in property <string> draft-factor: "1.20";
+    in property <int> draft-factor-hundredths: 120;
+    in property <string> solo-combined-text: "";
+    in property <string> threshold-preview: "";
+    in property <bool> is-rules-locked: false;
+    in property <bool> is-solo-room: false;
+    in property <bool> has-pending-vote: false;
+    in property <string> pending-title: "";
+    in property <string> pending-progress-text: "";
+    in property <float> pending-ratio: 0.0;
+    in property <[VoterItem]> pending-voters: [];
+    in property <string> vote-notice-text: "";
+    in property <bool> vote-notice-success: false;
+
+    callback close;
+    callback step-factor(int);
+    callback set-factor-hundredths(int);
+    callback set-factor-text(string);
+    callback start-vote;
+    callback cast-vote(int, bool);
+
+    border-radius: 14px;
+    background: Theme.surface-solid;
+    border-width: 1.5px;
+    border-color: Theme.accent-border;
+    height: panel-body.preferred-height;
+
+    // Top subtle terracotta accent line
+    Rectangle {
+        x: 24px;
+        y: 0px;
+        width: parent.width - 48px;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent;
+    }
+
+    panel-body := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 12px;
+
+        // Top header row
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 12px;
+                CircularAvatar {
+                    avatar-size: 36px;
+                    has-avatar: root.target-has-avatar;
+                    avatar-image: root.target-avatar;
+                    initial: root.target-initial;
+                    accent-ring: true;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: root.has-pending-vote ? root.pending-title : "调整「" + root.target-name + "」个人系数";
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        if !root.has-pending-vote: Rectangle {
+                            height: 22px;
+                            border-radius: 6px;
+                            background: Theme.accent-soft;
+                            border-width: 1px;
+                            border-color: Theme.accent-border;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                Text {
+                                    text: root.solo-combined-text;
+                                    color: Theme.accent;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: root.has-pending-vote
+                            ? root.pending-progress-text
+                            : "当前系数 " + root.target-current-factor + " · " + root.threshold-preview;
+                        color: root.is-rules-locked && !root.has-pending-vote ? Theme.amber : Theme.text-secondary;
+                        font-size: 11.5px;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                GhostButton {
+                    label: "收起";
+                    btn-height: 28px;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+
+        // Mode 1: Interactive 1.00 ~ 5.00 Slider + Steppers + Presets + Submit
+        if !root.has-pending-vote: VerticalLayout {
+            spacing: 10px;
+
+            HorizontalLayout {
+                spacing: 12px;
+
+                // Smooth draggable 1.00 ~ 5.00 slider
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 8px;
+                    Text {
+                        text: "1.00";
+                        color: Theme.text-muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                    FactorSlider {
+                        value-hundredths: root.draft-factor-hundredths;
+                        enabled: !root.is-rules-locked;
+                        value-changed(h) => { root.set-factor-hundredths(h); }
+                    }
+                    Text {
+                        text: "5.00";
+                        color: Theme.text-muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Stepper + crisp readout
+                HorizontalLayout {
+                    spacing: 6px;
+                    StepChip {
+                        label: "-0.05";
+                        enabled: !root.is-rules-locked;
+                        horizontal-stretch: 0;
+                        width: 52px;
+                        clicked => { root.step-factor(-5); }
+                    }
+                    Rectangle {
+                        width: 82px;
+                        height: 30px;
+                        border-radius: 7px;
+                        background: Theme.surface-secondary;
+                        border-width: 1px;
+                        border-color: Theme.accent-border;
+                        Text {
+                            text: "×" + root.draft-factor;
+                            color: Theme.accent;
+                            font-size: 15px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    StepChip {
+                        label: "+0.05";
+                        enabled: !root.is-rules-locked;
+                        horizontal-stretch: 0;
+                        width: 52px;
+                        clicked => { root.step-factor(5); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: space-between;
+
+                // Quick factor presets
+                HorizontalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+                    StepChip { label: "1.00"; selected: root.draft-factor == "1.00"; enabled: !root.is-rules-locked; clicked => { root.set-factor-text("1.00"); } }
+                    StepChip { label: "1.20"; selected: root.draft-factor == "1.20"; enabled: !root.is-rules-locked; clicked => { root.set-factor-text("1.20"); } }
+                    StepChip { label: "1.50"; selected: root.draft-factor == "1.50"; enabled: !root.is-rules-locked; clicked => { root.set-factor-text("1.50"); } }
+                    StepChip { label: "2.00"; selected: root.draft-factor == "2.00"; enabled: !root.is-rules-locked; clicked => { root.set-factor-text("2.00"); } }
+                    StepChip { label: "3.00"; selected: root.draft-factor == "3.00"; enabled: !root.is-rules-locked; clicked => { root.set-factor-text("3.00"); } }
+                    StepChip { label: "5.00"; selected: root.draft-factor == "5.00"; enabled: !root.is-rules-locked; clicked => { root.set-factor-text("5.00"); } }
+                }
+
+                PrimaryButton {
+                    label: root.is-rules-locked ? "请先解除锁定"
+                        : root.is-solo-room ? "确认生效（1/1）"
+                        : "发起系数投票";
+                    enabled: !root.is-rules-locked;
+                    btn-height: 32px;
+                    clicked => { root.start-vote(); }
+                }
+            }
+        }
+
+        // Mode 2: Active inline voting checklist + Terracotta progress bar
+        if root.has-pending-vote: VerticalLayout {
+            spacing: 10px;
+
+            Rectangle {
+                height: 5px;
+                border-radius: 2.5px;
+                background: Theme.bar-track;
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    height: 5px;
+                    width: parent.width * root.pending-ratio;
+                    border-radius: 2.5px;
+                    background: Theme.accent;
+                }
+            }
+
+            Flickable {
+                height: min(124px, voter-rows.preferred-height);
+                content-height: voter-rows.preferred-height;
+
+                voter-rows := VerticalLayout {
+                    width: parent.width;
+                    spacing: 0px;
+
+                    for v[idx] in root.pending-voters: VerticalLayout {
+                        spacing: 0px;
+                        if idx > 0: Rectangle {
+                            height: 1px;
+                            background: Theme.border-subtle;
+                        }
+                        HorizontalLayout {
+                            height: 38px;
+                            spacing: 10px;
+
+                            VerticalLayout {
+                                alignment: center;
+                                CircularAvatar {
+                                    avatar-size: 26px;
+                                    has-avatar: v.has-avatar;
+                                    avatar-image: v.avatar;
+                                    initial: v.initial;
+                                    is-host: v.is-host;
+                                }
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: v.name;
+                                color: v.is-excluded ? Theme.text-muted : Theme.text-primary;
+                                font-size: 13px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+
+                            if v.is-excluded: Text {
+                                text: "受益人回避";
+                                color: Theme.text-muted;
+                                font-size: 11.5px;
+                                vertical-alignment: center;
+                            }
+
+                            if !v.is-excluded && v.ballot-state == 1: Text {
+                                text: v.is-host ? "已赞成 · 房主" : "已同意";
+                                color: Theme.online;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+
+                            if !v.is-excluded && v.ballot-state == 2: Text {
+                                text: "已拒绝";
+                                color: Theme.red;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+
+                            if !v.is-excluded && v.ballot-state == 0: HorizontalLayout {
+                                spacing: 6px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        label: "同意";
+                                        accent: true;
+                                        btn-height: 26px;
+                                        clicked => { root.cast-vote(v.seat, true); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        label: "拒绝";
+                                        danger: true;
+                                        btn-height: 26px;
+                                        clicked => { root.cast-vote(v.seat, false); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MatchStage inherits Rectangle {
+    in property <string> stage-title: "五人分组 · 2+2+1";
+    in property <int> mode-index: 0;
+    in property <int> workflow-step: 1; // 1..=4
+    in property <bool> is-rules-locked: false;
+    in property <bool> is-in-game-locked: false;
+    in property <bool> has-drawn-groups: false;
+    in property <bool> is-ten-mode: false;
+    in property <bool> is-shuffling: false;
+    in property <int> shuffle-tick: 0;
+    in property <string> validation-hint: "";
+    in property <[MemberItem]> members: [];
+    in property <[GroupCardItem]> blue-groups: [];
+    in property <[GroupCardItem]> red-groups: [];
+
+    // Bottom Claude Factor & Vote card state
+    in-out property <bool> show-vote-panel: false;
+    in property <int> vote-target-seat: -1;
+    in property <string> vote-target-name: "";
+    in property <string> vote-target-initial: "?";
+    in property <bool> vote-target-has-avatar: false;
+    in property <image> vote-target-avatar;
+    in property <string> vote-target-current-factor: "×1.00";
+    in property <string> vote-draft-factor: "1.20";
+    in property <int> vote-draft-hundredths: 120;
+    in property <string> vote-solo-combined-text: "";
+    in property <string> vote-threshold-preview: "";
+    in property <string> vote-notice-text: "";
+    in property <bool> vote-notice-success: false;
+    in property <bool> has-pending-vote: false;
+    in property <string> pending-vote-title: "";
+    in property <string> pending-vote-progress-text: "";
+    in property <string> pending-vote-summary: "";
+    in property <float> pending-vote-ratio: 0.0;
+    in property <[VoterItem]> pending-voters: [];
+
+    callback select-mode(int);
+    callback toggle-lock;
+    callback draw-groups;
+    callback open-player-vote(int);
+    callback step-factor(int);
+    callback set-factor-hundredths(int);
+    callback set-factor-text(string);
+    callback start-vote;
+    callback cast-vote(int, bool);
+    callback open-manage;
+    callback open-settlement;
+
+    property <int> display-step: (root.show-vote-panel || root.has-pending-vote) && root.workflow-step < 4
+        ? 2
+        : root.workflow-step;
+
+    background: transparent;
+
+    VerticalLayout {
+        padding-left: 36px;
+        padding-right: 36px;
+        padding-top: 22px;
+        padding-bottom: 20px;
+        spacing: 16px;
+
+        // 1. Editorial Stage Header + 4-Step Workflow Strip
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: 16px;
+
+            Rectangle {
+                border-radius: Theme.light-backdrop-active ? 12px : 0px;
+                background: Theme.light-backdrop-plate;
+                border-width: Theme.light-backdrop-active ? 1px : 0px;
+                border-color: Theme.light-backdrop-plate-border;
+
+                VerticalLayout {
+                    padding-left: Theme.light-backdrop-active ? 16px : 0px;
+                    padding-right: Theme.light-backdrop-active ? 16px : 0px;
+                    padding-top: Theme.light-backdrop-active ? 8px : 0px;
+                    padding-bottom: Theme.light-backdrop-active ? 9px : 0px;
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        height: 36px;
+                        spacing: 22px;
+                        alignment: start;
+
+                        Text {
+                            text: root.stage-title;
+                            color: Theme.text-primary;
+                            font-size: 22px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 16px;
+                            alignment: start;
+                            padding-top: 4px;
+
+                            ModeTab {
+                                label: "2+2+1";
+                                selected: root.mode-index == 0;
+                                enabled: !root.is-rules-locked;
+                                clicked => { root.select-mode(0); }
+                            }
+                            ModeTab {
+                                label: "个人赛";
+                                selected: root.mode-index == 1;
+                                enabled: !root.is-rules-locked;
+                                clicked => { root.select-mode(1); }
+                            }
+                            ModeTab {
+                                label: "十人自定义";
+                                selected: root.mode-index == 2;
+                                enabled: !root.is-rules-locked;
+                                clicked => { root.select-mode(2); }
+                            }
+                        }
+                    }
+
+                    // Crisp single-line 4-step workflow strip
+                    HorizontalLayout {
+                        height: 20px;
+                        spacing: 10px;
+                        alignment: start;
+
+                        WorkflowStepItem {
+                            label: "1. 大厅自动同步";
+                            active: root.display-step == 1;
+                            done: root.display-step > 1;
+                        }
+                        Text { text: "/"; color: Theme.border-strong; font-size: 11px; vertical-alignment: center; }
+                        WorkflowStepItem {
+                            label: "2. 系数投票";
+                            active: root.display-step == 2;
+                            done: root.display-step > 2;
+                        }
+                        Text { text: "/"; color: Theme.border-strong; font-size: 11px; vertical-alignment: center; }
+                        WorkflowStepItem {
+                            label: "3. 抽签定组";
+                            active: root.display-step == 3;
+                            done: root.display-step > 3;
+                        }
+                        Text { text: "/"; color: Theme.border-strong; font-size: 11px; vertical-alignment: center; }
+                        WorkflowStepItem {
+                            label: "4. 赛后自动结算";
+                            active: root.display-step == 4;
+                            done: false;
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: start;
+                padding-top: Theme.light-backdrop-active ? 8px : 2px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+
+                    GhostButton {
+                        label: root.is-in-game-locked ? "对局中锁定"
+                            : root.is-rules-locked ? "解除锁定"
+                            : "锁定规则";
+                        active: root.is-rules-locked;
+                        enabled: !root.is-in-game-locked;
+                        on-backdrop: true;
+                        btn-height: 36px;
+                        clicked => { root.toggle-lock(); }
+                    }
+
+                    PrimaryButton {
+                        label: root.is-shuffling ? "正在洗牌..."
+                            : root.members.length == 1
+                                ? (root.has-drawn-groups ? "前往结算" : "开始本局")
+                                : (root.has-drawn-groups ? "重新抽签" : "随机分组");
+                        enabled: !root.is-shuffling && (root.members.length == 1
+                            ? (root.has-drawn-groups || !root.is-in-game-locked)
+                            : (!root.is-in-game-locked && root.members.length >= 2));
+                        btn-height: 36px;
+                        clicked => {
+                            if root.members.length == 1 && root.has-drawn-groups {
+                                root.open-settlement();
+                            } else {
+                                root.draw-groups();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Central battle stage
+        Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            // State S: 1-player solo experience
+            if root.members.length == 1: VerticalLayout {
+                alignment: center;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    alignment: center;
+                    for m in root.members: SoloExperienceCard {
+                        member: m;
+                        condensed: root.show-vote-panel;
+                        is-rules-locked: root.is-rules-locked;
+                        has-drawn-groups: root.has-drawn-groups;
+                        is-in-game-locked: root.is-in-game-locked;
+                        open-player-vote(seat) => { root.open-player-vote(seat); }
+                    }
+                }
+
+                if !root.show-vote-panel: HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        border-radius: Theme.light-backdrop-active ? 14px : 0px;
+                        background: Theme.light-backdrop-plate;
+                        border-width: Theme.light-backdrop-active ? 1px : 0px;
+                        border-color: Theme.light-backdrop-plate-border;
+
+                        HorizontalLayout {
+                            padding-left: Theme.light-backdrop-active ? 14px : 0px;
+                            padding-right: Theme.light-backdrop-active ? 14px : 0px;
+                            padding-top: Theme.light-backdrop-active ? 4px : 0px;
+                            padding-bottom: Theme.light-backdrop-active ? 4px : 0px;
+                            Text {
+                                text: root.has-drawn-groups
+                                    ? "已锁定单人个人赛 · 可前往「结算」手动录入，或直接单排一局大乱斗自动抓取伤害"
+                                    : "单人体验 · 好友加入大厅时将自动同步并切为多人分组（保留已有系数与战绩）";
+                                color: Theme.light-backdrop-active ? Theme.text-secondary : Theme.text-muted;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // State A: 2~5 player Pairs (2+2+1)
+            if root.members.length != 1 && root.has-drawn-groups && !root.is-ten-mode && root.mode-index == 0: VerticalLayout {
+                alignment: center;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    spacing: 18px;
+
+                    for card[idx] in root.blue-groups: FivePlayerGroupPanel {
+                        card: card;
+                        card-index: idx;
+                        condensed: root.show-vote-panel;
+                        is-shuffling: root.is-shuffling;
+                        shuffle-tick: root.shuffle-tick;
+                        selected-seat: root.show-vote-panel ? root.vote-target-seat : -1;
+                        open-player-vote(seat) => { root.open-player-vote(seat); }
+                    }
+                }
+
+                if !root.show-vote-panel: HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        border-radius: Theme.light-backdrop-active ? 14px : 0px;
+                        background: Theme.light-backdrop-plate;
+                        border-width: Theme.light-backdrop-active ? 1px : 0px;
+                        border-color: Theme.light-backdrop-plate-border;
+
+                        HorizontalLayout {
+                            padding-left: Theme.light-backdrop-active ? 14px : 0px;
+                            padding-right: Theme.light-backdrop-active ? 14px : 0px;
+                            padding-top: Theme.light-backdrop-active ? 4px : 0px;
+                            padding-bottom: Theme.light-backdrop-active ? 4px : 0px;
+                            Text {
+                                text: "点击任意玩家或右侧「调系数」即可在底部展开系数与投票面板 · 赛后自动采集国服伤害";
+                                color: Theme.light-backdrop-active ? Theme.text-secondary : Theme.text-muted;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // State B: Multiplayer Solo mode drawn
+            if root.members.length != 1 && root.has-drawn-groups && !root.is-ten-mode && root.mode-index == 1: Rectangle {
+                border-radius: 14px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    alignment: center;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 16px;
+
+                        for card in root.blue-groups: Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 136px;
+                            height: root.show-vote-panel ? 176px : 210px;
+                            border-radius: 12px;
+                            background: solo-ta.has-hover ? Theme.surface-hover : transparent;
+                            animate background { duration: 120ms; }
+
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 10px;
+
+                                for m in card.members: VerticalLayout {
+                                    alignment: center;
+                                    spacing: 10px;
+
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        CircularAvatar {
+                                            avatar-size: root.show-vote-panel ? 50px : 62px;
+                                            has-avatar: m.has-avatar;
+                                            avatar-image: m.avatar;
+                                            initial: m.initial;
+                                            is-host: m.is-host;
+                                            accent-ring: m.factor-boosted;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: m.name;
+                                        color: Theme.text-primary;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                        horizontal-alignment: center;
+                                    }
+
+                                    Text {
+                                        text: m.factor-boosted ? m.factor-text : "调系数";
+                                        color: m.factor-boosted ? Theme.accent : Theme.text-secondary;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                            }
+
+                            solo-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if card.members.length > 0 {
+                                        root.open-player-vote(card.members[0].seat);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if !root.show-vote-panel: Text {
+                        text: "全员独立计分 · 点击任意召唤师展开底部系数面板";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+
+            // State C: 10-player Custom
+            if root.members.length != 1 && root.has-drawn-groups && root.is-ten-mode: HorizontalLayout {
+                spacing: 18px;
+
+                TenPlayerSideColumn {
+                    side-title: "蓝方阵营";
+                    accent-color: Theme.team-blue;
+                    groups: root.blue-groups;
+                    selected-seat: root.show-vote-panel ? root.vote-target-seat : -1;
+                    open-player-vote(seat) => { root.open-player-vote(seat); }
+                }
+
+                TenPlayerSideColumn {
+                    side-title: "红方阵营";
+                    accent-color: Theme.team-red;
+                    groups: root.red-groups;
+                    selected-seat: root.show-vote-panel ? root.vote-target-seat : -1;
+                    open-player-vote(seat) => { root.open-player-vote(seat); }
+                }
+            }
+
+            // State D: Undrawn or waiting roster
+            if root.members.length != 1 && !root.has-drawn-groups: Rectangle {
+                border-radius: 14px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: 22px;
+                    alignment: center;
+
+                    if root.members.length > 0: HorizontalLayout {
+                        alignment: center;
+                        spacing: root.members.length > 6 ? 12px : 24px;
+
+                        for m in root.members: Rectangle {
+                            width: root.members.length > 6 ? 84px : 124px;
+                            height: root.show-vote-panel ? 124px : 146px;
+                            border-radius: 12px;
+                            background: (root.show-vote-panel && root.vote-target-seat == m.seat) ? Theme.accent-soft
+                                : slot-ta.has-hover ? Theme.surface-hover
+                                : transparent;
+                            border-width: (root.show-vote-panel && root.vote-target-seat == m.seat) ? 1px : 0px;
+                            border-color: Theme.accent-border;
+                            animate background { duration: 120ms; }
+
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 8px;
+
+                                HorizontalLayout {
+                                    alignment: center;
+                                    CircularAvatar {
+                                        avatar-size: root.members.length > 6 ? 44px : 58px;
+                                        has-avatar: m.has-avatar;
+                                        avatar-image: m.avatar;
+                                        initial: m.initial;
+                                        is-host: m.is-host;
+                                        accent-ring: m.factor-boosted;
+                                    }
+                                }
+
+                                Text {
+                                    text: m.name;
+                                    color: Theme.text-primary;
+                                    font-size: root.members.length > 6 ? 12.5px : 14.5px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        height: 22px;
+                                        border-radius: 6px;
+                                        background: (m.factor-boosted || slot-ta.has-hover) ? Theme.accent-soft : Theme.surface-secondary;
+                                        border-width: 1px;
+                                        border-color: (m.factor-boosted || slot-ta.has-hover) ? Theme.accent-border : Theme.border;
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            Text {
+                                                text: m.factor-boosted ? m.factor-text : "调系数";
+                                                color: (m.factor-boosted || slot-ta.has-hover) ? Theme.accent : Theme.text-secondary;
+                                                font-size: 11px;
+                                                font-weight: 600;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            slot-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-player-vote(m.seat); }
+                            }
+                        }
+                    }
+
+                    if root.members.length == 0: VerticalLayout {
+                        spacing: 10px;
+                        alignment: center;
+                        Text {
+                            text: "等待召唤师加入国服大厅";
+                            color: Theme.text-primary;
+                            font-size: 18px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "进入 LOL 组队大厅（1 人起即可体验）自动同步成员、头像与生涯原画；也可在右上角「管理」体验演示";
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    if root.members.length > 0 && !root.show-vote-panel: Text {
+                        text: root.validation-hint != ""
+                            ? root.validation-hint
+                            : "已自动就绪 " + root.members.length + " 位召唤师 · 点击「调系数」设置加成，或点击右上角「随机分组」";
+                        color: Theme.text-secondary;
+                        font-size: 12.5px;
+                        horizontal-alignment: center;
+                    }
+
+                    if root.members.length == 0: HorizontalLayout {
+                        alignment: center;
+                        GhostButton {
+                            label: "打开管理 / 体验演示";
+                            accent: true;
+                            clicked => { root.open-manage(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Claude Bottom Card Factor & Voting Panel (non-blocking, inline in stage!)
+        if root.show-vote-panel: ClaudeFactorBottomCard {
+            target-name: root.vote-target-name;
+            target-initial: root.vote-target-initial;
+            target-has-avatar: root.vote-target-has-avatar;
+            target-avatar: root.vote-target-avatar;
+            target-current-factor: root.vote-target-current-factor;
+            draft-factor: root.vote-draft-factor;
+            draft-factor-hundredths: root.vote-draft-hundredths;
+            solo-combined-text: root.vote-solo-combined-text;
+            threshold-preview: root.vote-threshold-preview;
+            is-rules-locked: root.is-rules-locked;
+            is-solo-room: root.members.length == 1;
+            has-pending-vote: root.has-pending-vote;
+            pending-title: root.pending-vote-title;
+            pending-progress-text: root.pending-vote-progress-text;
+            pending-ratio: root.pending-vote-ratio;
+            pending-voters: root.pending-voters;
+            vote-notice-text: root.vote-notice-text;
+            vote-notice-success: root.vote-notice-success;
+
+            close => { root.show-vote-panel = false; }
+            step-factor(d) => { root.step-factor(d); }
+            set-factor-hundredths(h) => { root.set-factor-hundredths(h); }
+            set-factor-text(t) => { root.set-factor-text(t); }
+            start-vote => { root.start-vote(); }
+            cast-vote(seat, yes) => { root.cast-vote(seat, yes); }
+        }
+
+        // 4. Quiet resume strip when a pending vote is collapsed
+        if !root.show-vote-panel && root.has-pending-vote: Rectangle {
+            height: 44px;
+            border-radius: 10px;
+            background: Theme.surface-solid;
+            border-width: 1px;
+            border-color: Theme.accent-border;
+
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 12px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: Theme.accent;
+                        }
+                    }
+                    Text {
+                        text: root.pending-vote-summary;
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        label: "展开表决";
+                        accent: true;
+                        btn-height: 28px;
+                        clicked => { root.show-vote-panel = true; }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,486 @@
+import {
+    Theme,
+    MemberItem,
+    DamageInputItem,
+    CircularAvatar,
+    PrimaryButton,
+    GhostButton,
+    StepChip
+} from "theme.slint";
+
+component ModalBackdrop inherits Rectangle {
+    callback close;
+    background: Theme.modal-scrim;
+
+    TouchArea {
+        clicked => { root.close(); }
+    }
+}
+
+export component ManageDrawerModal inherits Rectangle {
+    in property <int> timing-index: 0;
+    in property <bool> is-rules-locked: false;
+    in property <bool> is-ten-mode: false;
+    in property <string> backdrop-status-text: "";
+    in property <[MemberItem]> members: [];
+
+    property <string> draft-name: "";
+
+    callback close;
+    callback sync-lcu-lobby;
+    callback select-timing(int);
+    callback add-member(string, int);
+    callback remove-member(int);
+    callback set-host(int);
+    callback toggle-member-side(int);
+    callback load-demo-5;
+    callback load-demo-10;
+
+    ModalBackdrop {
+        width: 100%;
+        height: 100%;
+        close => { root.close(); }
+    }
+
+    // Right-aligned warm Claude drawer
+    Rectangle {
+        width: 428px;
+        height: parent.height;
+        x: parent.width - self.width;
+        y: 0px;
+        background: Theme.surface-solid;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        TouchArea {}
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 18px;
+
+            // Header
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "房间与外观管理";
+                    color: Theme.text-primary;
+                    font-size: 17px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                GhostButton {
+                    label: "关闭";
+                    btn-height: 30px;
+                    clicked => { root.close(); }
+                }
+            }
+
+            // Section 1: LOL Profile Backdrop visibility & status
+            VerticalLayout {
+                spacing: 10px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "生涯皮肤原画显露度";
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    GhostButton {
+                        label: "刷新大厅与原画";
+                        btn-height: 26px;
+                        clicked => { root.sync-lcu-lobby(); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    StepChip {
+                        label: "柔和氛围";
+                        selected: Theme.backdrop-mode == 0;
+                        clicked => { Theme.backdrop-mode = 0; }
+                    }
+                    StepChip {
+                        label: "清晰原画";
+                        selected: Theme.backdrop-mode == 1;
+                        clicked => { Theme.backdrop-mode = 1; }
+                    }
+                    StepChip {
+                        label: "纯色极简";
+                        selected: Theme.backdrop-mode == 2;
+                        clicked => { Theme.backdrop-mode = 2; }
+                    }
+                }
+                Text {
+                    text: root.backdrop-status-text;
+                    color: Theme.has-backdrop ? Theme.online : Theme.text-muted;
+                    font-size: 11px;
+                    overflow: elide;
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.border-subtle; }
+
+            // Section 2: Draw timing
+            VerticalLayout {
+                spacing: 10px;
+                Text {
+                    text: "分组抽签时机";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    StepChip { label: "匹配前"; selected: root.timing-index == 0; clicked => { root.select-timing(0); } }
+                    StepChip { label: "选人"; selected: root.timing-index == 1; clicked => { root.select-timing(1); } }
+                    StepChip { label: "进游戏"; selected: root.timing-index == 2; clicked => { root.select-timing(2); } }
+                    StepChip { label: "结算前"; selected: root.timing-index == 3; clicked => { root.select-timing(3); } }
+                    StepChip { label: "手动"; selected: root.timing-index == 4; clicked => { root.select-timing(4); } }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.border-subtle; }
+
+            // Section 3: Members add + list
+            VerticalLayout {
+                vertical-stretch: 1;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "房间成员（" + root.members.length + " 人）";
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    if root.is-rules-locked: Text {
+                        text: "已锁定 · 解锁后可编辑";
+                        color: Theme.amber;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 34px;
+                        border-radius: 7px;
+                        background: Theme.surface-secondary;
+                        border-width: 1px;
+                        border-color: name-input.has-focus ? Theme.accent-border : Theme.border;
+
+                        if root.draft-name == "": Text {
+                            x: 12px;
+                            text: "输入召唤师昵称手动添加...";
+                            color: Theme.text-muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            height: 100%;
+                        }
+
+                        name-input := TextInput {
+                            x: 12px;
+                            width: parent.width - 24px;
+                            height: 100%;
+                            text <=> root.draft-name;
+                            color: Theme.text-primary;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            single-line: true;
+                            accepted => {
+                                if root.draft-name != "" {
+                                    root.add-member(root.draft-name, 100);
+                                    root.draft-name = "";
+                                }
+                            }
+                        }
+                    }
+
+                    GhostButton {
+                        label: "添加";
+                        active: true;
+                        enabled: !root.is-rules-locked;
+                        btn-height: 34px;
+                        clicked => {
+                            if root.draft-name != "" {
+                                root.add-member(root.draft-name, 100);
+                                root.draft-name = "";
+                            }
+                        }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: drawer-members.preferred-height;
+
+                    drawer-members := VerticalLayout {
+                        width: parent.width;
+                        spacing: 0px;
+
+                        for m[idx] in root.members: VerticalLayout {
+                            spacing: 0px;
+                            if idx > 0: Rectangle {
+                                height: 1px;
+                                background: Theme.border-subtle;
+                            }
+                            HorizontalLayout {
+                                height: 46px;
+                                spacing: 10px;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    CircularAvatar {
+                                        avatar-size: 30px;
+                                        has-avatar: m.has-avatar;
+                                        avatar-image: m.avatar;
+                                        initial: m.initial;
+                                        is-host: m.is-host;
+                                    }
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: m.name;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    font-weight: 500;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+
+                                if root.is-ten-mode: VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        label: m.side == 200 ? "红方" : "蓝方";
+                                        enabled: !root.is-rules-locked;
+                                        btn-height: 26px;
+                                        clicked => { root.toggle-member-side(m.seat); }
+                                    }
+                                }
+
+                                if !m.is-host: VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        label: "设房主";
+                                        enabled: !root.is-rules-locked;
+                                        btn-height: 26px;
+                                        clicked => { root.set-host(m.seat); }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        label: "移除";
+                                        danger: true;
+                                        enabled: !root.is-rules-locked && root.members.length > 1;
+                                        btn-height: 26px;
+                                        clicked => { root.remove-member(m.seat); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.border-subtle; }
+
+            // Section 4: Demo loaders
+            VerticalLayout {
+                spacing: 10px;
+                Text {
+                    text: "演示与预览数据";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    StepChip {
+                        label: "体验 5 人演示";
+                        clicked => {
+                            root.load-demo-5();
+                            root.close();
+                        }
+                    }
+                    StepChip {
+                        label: "体验 10 人演示";
+                        clicked => {
+                            root.load-demo-10();
+                            root.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ManualDamageModal inherits Rectangle {
+    in property <[DamageInputItem]> damage-inputs: [];
+
+    callback close;
+    callback update-damage(int, string);
+    callback fill-mock;
+    callback settle-manual;
+    callback mark-remake;
+
+    ModalBackdrop {
+        width: 100%;
+        height: 100%;
+        close => { root.close(); }
+    }
+
+    Rectangle {
+        width: 480px;
+        height: min(parent.height - 64px, manual-body.preferred-height);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 16px;
+        background: Theme.surface-solid;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+
+        TouchArea {}
+
+        manual-body := VerticalLayout {
+            padding: 26px;
+            spacing: 18px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                VerticalLayout {
+                    spacing: 2px;
+                    Text {
+                        text: "手动录入对英雄伤害";
+                        color: Theme.text-primary;
+                        font-size: 17px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: "离线或自定义补录数据时使用，也可直接判定本局重开";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                    }
+                }
+                GhostButton {
+                    label: "关闭";
+                    btn-height: 30px;
+                    clicked => { root.close(); }
+                }
+            }
+
+            Flickable {
+                height: min(320px, dmg-list.preferred-height);
+                content-height: dmg-list.preferred-height;
+
+                dmg-list := VerticalLayout {
+                    width: parent.width;
+                    spacing: 0px;
+
+                    for item[idx] in root.damage-inputs: VerticalLayout {
+                        spacing: 0px;
+                        if idx > 0: Rectangle {
+                            height: 1px;
+                            background: Theme.border-subtle;
+                        }
+                        HorizontalLayout {
+                            height: 50px;
+                            spacing: 12px;
+
+                            VerticalLayout {
+                                alignment: center;
+                                CircularAvatar {
+                                    avatar-size: 32px;
+                                    has-avatar: item.has-avatar;
+                                    avatar-image: item.avatar;
+                                    initial: item.initial;
+                                }
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: item.name;
+                                color: Theme.text-primary;
+                                font-size: 13px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                text: item.factor-text;
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle {
+                                width: 136px;
+                                height: 32px;
+                                border-radius: 7px;
+                                background: Theme.surface-secondary;
+                                border-width: 1px;
+                                border-color: dmg-ti.has-focus ? Theme.accent-border : Theme.border;
+
+                                dmg-ti := TextInput {
+                                    x: 10px;
+                                    width: parent.width - 20px;
+                                    height: 100%;
+                                    text: item.damage-text;
+                                    input-type: number;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    edited => {
+                                        root.update-damage(item.seat, self.text);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    GhostButton {
+                        label: "填入模拟值";
+                        btn-height: 36px;
+                        clicked => { root.fill-mock(); }
+                    }
+                    GhostButton {
+                        label: "判定重开";
+                        danger: true;
+                        btn-height: 36px;
+                        clicked => {
+                            root.mark-remake();
+                            root.close();
+                        }
+                    }
+                }
+
+                PrimaryButton {
+                    label: "确认结算";
+                    btn-height: 36px;
+                    clicked => {
+                        root.settle-manual();
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+}

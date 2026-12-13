@@ -1,0 +1,19 @@
+# Rust build artifacts
+/target/
+
+# Local distributable binaries & helper scripts (published via GitHub Releases)
+/dist/
+
+# Internal drafts & duplicate local previews
+docs/国服战绩接口咨询邮件.txt
+docs/需求与验收.md
+docs/ui-preview*.png
+
+# Logs, temporary files & local secrets
+*.log
+*.tmp
+*.local.json
+lockfile
+.env
+.DS_Store
+Thumbs.db

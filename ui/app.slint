@@ -1,0 +1,489 @@
+import {
+    Theme,
+    MemberItem,
+    GroupMemberItem,
+    GroupCardItem,
+    VoterItem,
+    DamageInputItem,
+    SettlementMemberItem,
+    SettlementGroupItem,
+    SessionStatItem,
+    HistoryRowItem,
+    GhostButton,
+    ThemeToggleButton
+} from "theme.slint";
+import { MatchStage } from "match_stage.slint";
+import { SettlementView } from "settlement_view.slint";
+import { LeaderboardView } from "leaderboard_view.slint";
+import { ManageDrawerModal, ManualDamageModal } from "modals.slint";
+
+export {
+    Theme,
+    MemberItem,
+    GroupMemberItem,
+    GroupCardItem,
+    VoterItem,
+    DamageInputItem,
+    SettlementMemberItem,
+    SettlementGroupItem,
+    SessionStatItem,
+    HistoryRowItem
+}
+
+component TopNavTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked;
+
+    width: 66px;
+    height: 56px;
+    background: transparent;
+
+    Text {
+        text: root.label;
+        color: root.active ? Theme.text-primary
+            : ta.has-hover ? Theme.text-secondary
+            : Theme.text-muted;
+        font-size: 14px;
+        font-weight: root.active ? 700 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    if root.active: Rectangle {
+        x: (parent.width - 28px) / 2;
+        y: parent.height - 2px;
+        width: 28px;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "ARAM · 伤害局";
+    icon: root.app-icon;
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    min-width: 940px;
+    min-height: 620px;
+    background: Theme.bg;
+    default-font-family: "Microsoft YaHei UI";
+
+    in property <image> app-icon;
+    in-out property <int> active-tab: 0; // 0=对局, 1=结算, 2=总榜
+
+    // Synced LOL profile splash art backdrop
+    in property <bool> has-profile-backdrop: false;
+    in property <image> profile-backdrop;
+    in property <string> backdrop-status-text: "未检测到生涯原画（使用纯色暖画布）";
+
+    // Top bar status
+    in property <int> lcu-conn-state: 0; // 0=waiting, 1=connected, 2=elevation, 3=init
+    in property <string> topbar-status-text: "等待客户端";
+
+    // Toast
+    in property <string> toast-text: "";
+    in property <bool> toast-is-error: false;
+
+    // Stage & room state
+    in property <string> stage-title: "五人分组 · 2+2+1";
+    in property <int> mode-index: 0;
+    in property <int> workflow-step: 1;
+    in property <int> timing-index: 0;
+    in property <bool> is-rules-locked: false;
+    in property <bool> is-in-game-locked: false;
+    in property <bool> has-drawn-groups: false;
+    in property <bool> is-ten-mode: false;
+    in property <bool> is-shuffling: false;
+    in property <int> shuffle-tick: 0;
+    in property <string> room-validation-hint: "";
+    in property <[MemberItem]> members: [];
+    in property <[GroupCardItem]> blue-groups: [];
+    in property <[GroupCardItem]> red-groups: [];
+
+    // Inline bottom vote card & on-demand modals
+    in-out property <bool> show-vote-panel: false;
+    in-out property <bool> show-manage-drawer: false;
+    in-out property <bool> show-manual-damage-modal: false;
+
+    // Factor & Vote state
+    in property <int> vote-target-seat: -1;
+    in property <string> vote-target-name: "";
+    in property <string> vote-target-initial: "?";
+    in property <bool> vote-target-has-avatar: false;
+    in property <image> vote-target-avatar;
+    in property <string> vote-target-current-factor: "×1.00";
+    in property <string> vote-draft-factor: "1.20";
+    in property <int> vote-draft-hundredths: 120;
+    in property <string> vote-solo-combined-text: "";
+    in property <string> vote-threshold-preview: "";
+    in property <string> vote-notice-text: "";
+    in property <bool> vote-notice-success: false;
+    in property <bool> has-pending-vote: false;
+    in property <string> pending-vote-title: "";
+    in property <string> pending-vote-progress-text: "";
+    in property <string> pending-vote-summary: "";
+    in property <float> pending-vote-ratio: 0.0;
+    in property <[VoterItem]> pending-voters: [];
+
+    // Settlement state
+    in property <[DamageInputItem]> damage-inputs: [];
+    in property <bool> has-last-settlement: false;
+    in property <bool> last-settlement-is-remake: false;
+    in property <string> last-settlement-header: "";
+    in property <string> hero-group-label: "";
+    in property <string> hero-score-text: "";
+    in property <string> hero-subtitle: "";
+    in property <[SettlementMemberItem]> hero-members: [];
+    in property <[SettlementGroupItem]> settled-blue-groups: [];
+    in property <[SettlementGroupItem]> settled-red-groups: [];
+
+    // Leaderboard state
+    in property <int> valid-game-count: 0;
+    in property <int> remake-count: 0;
+    in property <string> top-leader-name: "—";
+    in property <string> top-leader-sub: "尚无有效对局";
+    in property <string> top-damage-value: "—";
+    in property <string> top-damage-sub: "等待首局结算";
+    in property <[SessionStatItem]> session-stats: [];
+    in property <[HistoryRowItem]> match-history: [];
+
+    // Callbacks
+    callback theme-changed(bool);
+    callback sync-lcu-lobby;
+    callback load-demo-5;
+    callback load-demo-10;
+    callback dismiss-toast;
+    callback select-mode(int);
+    callback select-timing(int);
+    callback toggle-lock;
+    callback draw-groups;
+    callback add-member(string, int);
+    callback remove-member(int);
+    callback set-host(int);
+    callback toggle-member-side(int);
+    callback select-vote-target(int);
+    callback step-draft-factor(int);
+    callback set-draft-factor-hundredths(int);
+    callback set-draft-factor-text(string);
+    callback start-factor-vote;
+    callback cast-vote(int, bool);
+    callback update-damage-input(int, string);
+    callback fill-mock-damages;
+    callback settle-manual;
+    callback mark-remake;
+    callback copy-match-summary;
+    callback copy-session-summary;
+    callback reset-session;
+
+    // Layer 0: Base solid Claude canvas
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.bg;
+    }
+
+    // Layer 1: Synced LOL Profile Skin Splash Art (pure local 127.0.0.1)
+    if root.has-profile-backdrop && Theme.backdrop-mode != 2: Image {
+        source: root.profile-backdrop;
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+    }
+
+    // Layer 2: Claude warm gradient veil (lighter at top to let splash art breathe, calmer below for 100% crisp text)
+    if root.has-profile-backdrop && Theme.backdrop-mode != 2: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.dark-theme
+            ? (Theme.backdrop-mode == 1
+                ? @linear-gradient(180deg, rgba(38, 38, 36, 0.28) 0%, rgba(38, 38, 36, 0.56) 50%, rgba(38, 38, 36, 0.80) 100%)
+                : @linear-gradient(180deg, rgba(38, 38, 36, 0.48) 0%, rgba(38, 38, 36, 0.78) 46%, rgba(38, 38, 36, 0.93) 100%))
+            : (Theme.backdrop-mode == 1
+                ? @linear-gradient(180deg, rgba(250, 249, 245, 0.14) 0%, rgba(250, 249, 245, 0.30) 48%, rgba(250, 249, 245, 0.52) 100%)
+                : @linear-gradient(180deg, rgba(250, 249, 245, 0.34) 0%, rgba(250, 249, 245, 0.52) 48%, rgba(250, 249, 245, 0.72) 100%));
+    }
+
+    // Layer 3: Main UI Shell
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 0px;
+
+        // Single-row Top Bar (56px)
+        Rectangle {
+            height: 56px;
+            background: Theme.bg-topbar;
+
+            // Left: Brand + quiet status dot + live auto-sync text
+            HorizontalLayout {
+                x: 36px;
+                height: 56px;
+                spacing: 14px;
+                alignment: start;
+
+                Text {
+                    text: "ARAM · 伤害局";
+                    color: Theme.text-primary;
+                    font-size: 14px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 1px;
+                        height: 14px;
+                        background: Theme.border-strong;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 7px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: root.lcu-conn-state == 1 ? Theme.online
+                                : root.lcu-conn-state == 2 ? Theme.amber
+                                : root.lcu-conn-state == 3 ? Theme.amber
+                                : Theme.text-muted;
+                        }
+                    }
+                    Text {
+                        text: root.topbar-status-text;
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            // Center: 3 frameless nav items with terracotta active underline
+            HorizontalLayout {
+                width: 224px;
+                height: 56px;
+                x: (parent.width - self.width) / 2;
+                spacing: 12px;
+                alignment: center;
+
+                TopNavTab {
+                    label: "对局";
+                    active: root.active-tab == 0;
+                    clicked => { root.active-tab = 0; }
+                }
+                TopNavTab {
+                    label: "结算";
+                    active: root.active-tab == 1;
+                    clicked => { root.active-tab = 1; }
+                }
+                TopNavTab {
+                    label: "总榜";
+                    active: root.active-tab == 2;
+                    clicked => { root.active-tab = 2; }
+                }
+            }
+
+            // Right: One-click Claude Theme Toggle (暖炭灰 / 暖羊皮纸) + 管理
+            HorizontalLayout {
+                width: 210px;
+                height: 56px;
+                x: parent.width - self.width - 36px;
+                spacing: 8px;
+                alignment: end;
+
+                VerticalLayout {
+                    alignment: center;
+                    ThemeToggleButton {
+                        toggled => {
+                            Theme.dark-theme = !Theme.dark-theme;
+                            root.theme-changed(Theme.dark-theme);
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        label: "管理";
+                        active: root.show-manage-drawer;
+                        btn-height: 32px;
+                        clicked => { root.show-manage-drawer = true; }
+                    }
+                }
+            }
+
+            Rectangle {
+                x: 0px;
+                y: parent.height - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+
+        // Content Canvas
+        Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            if root.active-tab == 0: MatchStage {
+                width: 100%;
+                height: 100%;
+                stage-title: root.stage-title;
+                mode-index: root.mode-index;
+                workflow-step: root.workflow-step;
+                is-rules-locked: root.is-rules-locked;
+                is-in-game-locked: root.is-in-game-locked;
+                has-drawn-groups: root.has-drawn-groups;
+                is-ten-mode: root.is-ten-mode;
+                is-shuffling: root.is-shuffling;
+                shuffle-tick: root.shuffle-tick;
+                validation-hint: root.room-validation-hint;
+                members: root.members;
+                blue-groups: root.blue-groups;
+                red-groups: root.red-groups;
+
+                show-vote-panel <=> root.show-vote-panel;
+                vote-target-seat: root.vote-target-seat;
+                vote-target-name: root.vote-target-name;
+                vote-target-initial: root.vote-target-initial;
+                vote-target-has-avatar: root.vote-target-has-avatar;
+                vote-target-avatar: root.vote-target-avatar;
+                vote-target-current-factor: root.vote-target-current-factor;
+                vote-draft-factor: root.vote-draft-factor;
+                vote-draft-hundredths: root.vote-draft-hundredths;
+                vote-solo-combined-text: root.vote-solo-combined-text;
+                vote-threshold-preview: root.vote-threshold-preview;
+                vote-notice-text: root.vote-notice-text;
+                vote-notice-success: root.vote-notice-success;
+                has-pending-vote: root.has-pending-vote;
+                pending-vote-title: root.pending-vote-title;
+                pending-vote-progress-text: root.pending-vote-progress-text;
+                pending-vote-summary: root.pending-vote-summary;
+                pending-vote-ratio: root.pending-vote-ratio;
+                pending-voters: root.pending-voters;
+
+                select-mode(idx) => { root.select-mode(idx); }
+                toggle-lock => { root.toggle-lock(); }
+                draw-groups => { root.draw-groups(); }
+                open-player-vote(seat) => {
+                    root.select-vote-target(seat);
+                    root.show-vote-panel = true;
+                }
+                step-factor(d) => { root.step-draft-factor(d); }
+                set-factor-hundredths(h) => { root.set-draft-factor-hundredths(h); }
+                set-factor-text(t) => { root.set-draft-factor-text(t); }
+                start-vote => { root.start-factor-vote(); }
+                cast-vote(seat, yes) => { root.cast-vote(seat, yes); }
+                open-manage => { root.show-manage-drawer = true; }
+                open-settlement => { root.active-tab = 1; }
+            }
+
+            if root.active-tab == 1: SettlementView {
+                width: 100%;
+                height: 100%;
+                has-settlement: root.has-last-settlement;
+                is-remake: root.last-settlement-is-remake;
+                header-text: root.last-settlement-header;
+                hero-group-label: root.hero-group-label;
+                hero-score-text: root.hero-score-text;
+                hero-subtitle: root.hero-subtitle;
+                hero-members: root.hero-members;
+                blue-groups: root.settled-blue-groups;
+                red-groups: root.settled-red-groups;
+
+                open-manual-damage => { root.show-manual-damage-modal = true; }
+                copy-match-summary => { root.copy-match-summary(); }
+            }
+
+            if root.active-tab == 2: LeaderboardView {
+                width: 100%;
+                height: 100%;
+                valid-game-count: root.valid-game-count;
+                remake-count: root.remake-count;
+                top-leader-name: root.top-leader-name;
+                top-leader-sub: root.top-leader-sub;
+                top-damage-value: root.top-damage-value;
+                top-damage-sub: root.top-damage-sub;
+                stats: root.session-stats;
+                history: root.match-history;
+
+                copy-session-summary => { root.copy-session-summary(); }
+                reset-session => { root.reset-session(); }
+            }
+        }
+    }
+
+    // Floating quiet Toast (bottom-center, clickable to dismiss)
+    if root.toast-text != "": Rectangle {
+        property <length> toast-w: min(560px, toast-label.preferred-width + 44px);
+        width: toast-w;
+        height: 36px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 52px;
+        border-radius: 18px;
+        background: Theme.surface-solid;
+        border-width: 1px;
+        border-color: root.toast-is-error ? Theme.red : Theme.accent-border;
+
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            alignment: center;
+            toast-label := Text {
+                text: root.toast-text;
+                color: root.toast-is-error ? Theme.red : Theme.text-primary;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.dismiss-toast(); }
+        }
+    }
+
+    // On-demand Management Drawer
+    if root.show-manage-drawer: ManageDrawerModal {
+        width: 100%;
+        height: 100%;
+        timing-index: root.timing-index;
+        is-rules-locked: root.is-rules-locked;
+        is-ten-mode: root.is-ten-mode;
+        backdrop-status-text: root.backdrop-status-text;
+        members: root.members;
+
+        close => { root.show-manage-drawer = false; }
+        sync-lcu-lobby => { root.sync-lcu-lobby(); }
+        select-timing(idx) => { root.select-timing(idx); }
+        add-member(name, side) => { root.add-member(name, side); }
+        remove-member(seat) => { root.remove-member(seat); }
+        set-host(seat) => { root.set-host(seat); }
+        toggle-member-side(seat) => { root.toggle-member-side(seat); }
+        load-demo-5 => { root.load-demo-5(); }
+        load-demo-10 => { root.load-demo-10(); }
+    }
+
+    // On-demand Manual Damage Modal
+    if root.show-manual-damage-modal: ManualDamageModal {
+        width: 100%;
+        height: 100%;
+        damage-inputs: root.damage-inputs;
+
+        close => { root.show-manual-damage-modal = false; }
+        update-damage(seat, txt) => { root.update-damage-input(seat, txt); }
+        fill-mock => { root.fill-mock-damages(); }
+        settle-manual => { root.settle-manual(); }
+        mark-remake => { root.mark-remake(); }
+    }
+}

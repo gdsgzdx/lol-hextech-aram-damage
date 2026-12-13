@@ -1,0 +1,360 @@
+import {
+    Theme,
+    SessionStatItem,
+    HistoryRowItem,
+    CircularAvatar,
+    PrimaryButton,
+    GhostButton
+} from "theme.slint";
+
+component KpiMetric inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <string> sub;
+    in property <bool> accent-highlight: false;
+
+    horizontal-stretch: 1;
+    spacing: 5px;
+    alignment: center;
+
+    Text {
+        text: root.label;
+        color: Theme.text-muted;
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    Text {
+        text: root.value;
+        color: root.accent-highlight ? Theme.accent : Theme.text-primary;
+        font-size: 30px;
+        font-weight: 700;
+        overflow: elide;
+    }
+
+    Text {
+        text: root.sub;
+        color: Theme.text-secondary;
+        font-size: 12px;
+        overflow: elide;
+    }
+}
+
+export component LeaderboardView inherits Rectangle {
+    in property <int> valid-game-count: 0;
+    in property <int> remake-count: 0;
+    in property <string> top-leader-name: "—";
+    in property <string> top-leader-sub: "尚无有效对局";
+    in property <string> top-damage-value: "—";
+    in property <string> top-damage-sub: "等待首局结算";
+    in property <[SessionStatItem]> stats: [];
+    in property <[HistoryRowItem]> history: [];
+
+    callback copy-session-summary;
+    callback reset-session;
+
+    background: transparent;
+
+    VerticalLayout {
+        padding-left: 36px;
+        padding-right: 36px;
+        padding-top: 24px;
+        padding-bottom: 24px;
+        spacing: 20px;
+
+        HorizontalLayout {
+            height: 44px;
+            alignment: space-between;
+
+            Rectangle {
+                border-radius: Theme.light-backdrop-active ? 10px : 0px;
+                background: Theme.light-backdrop-plate;
+                border-width: Theme.light-backdrop-active ? 1px : 0px;
+                border-color: Theme.light-backdrop-plate-border;
+
+                HorizontalLayout {
+                    padding-left: Theme.light-backdrop-active ? 14px : 0px;
+                    padding-right: Theme.light-backdrop-active ? 14px : 0px;
+                    Text {
+                        text: "当晚总榜";
+                        color: Theme.text-primary;
+                        font-size: 21px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                GhostButton {
+                    label: "清空今晚";
+                    danger: true;
+                    on-backdrop: true;
+                    btn-height: 36px;
+                    clicked => { root.reset-session(); }
+                }
+                PrimaryButton {
+                    label: "复制总榜";
+                    enabled: root.stats.length > 0;
+                    btn-height: 36px;
+                    clicked => { root.copy-session-summary(); }
+                }
+            }
+        }
+
+        // 3 Clean KPI Metrics
+        Rectangle {
+            height: 104px;
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                padding-top: 18px;
+                padding-bottom: 18px;
+                spacing: 24px;
+
+                KpiMetric {
+                    label: "今晚有效局数";
+                    value: root.valid-game-count + "";
+                    sub: root.remake-count > 0 ? "另有 " + root.remake-count + " 局重开作废" : "全部有效计入总榜";
+                }
+
+                Rectangle {
+                    width: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                KpiMetric {
+                    label: "胜场领跑";
+                    value: root.top-leader-name;
+                    sub: root.top-leader-sub;
+                    accent-highlight: root.valid-game-count > 0;
+                }
+
+                Rectangle {
+                    width: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                KpiMetric {
+                    label: "单局最高伤害";
+                    value: root.top-damage-value;
+                    sub: root.top-damage-sub;
+                }
+            }
+        }
+
+        if root.stats.length == 0: Rectangle {
+            vertical-stretch: 1;
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                Text {
+                    text: "暂无当晚对局统计";
+                    color: Theme.text-primary;
+                    font-size: 16px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "完成任意一局结算后，自动统计每位召唤师的胜场、胜率与场均伤害";
+                    color: Theme.text-secondary;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        if root.stats.length > 0: Rectangle {
+            vertical-stretch: 1;
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                spacing: 0px;
+
+                HorizontalLayout {
+                    height: 30px;
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 16px;
+
+                    Text { width: 32px; text: "#"; color: Theme.text-muted; font-size: 11px; vertical-alignment: center; }
+                    Text { horizontal-stretch: 1; text: "召唤师"; color: Theme.text-muted; font-size: 11px; vertical-alignment: center; }
+                    Text { width: 70px; text: "场次"; color: Theme.text-muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                    Text { width: 120px; text: "胜场 / 胜率"; color: Theme.text-muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                    Text { width: 130px; text: "场均实际伤害"; color: Theme.text-muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                    Text { width: 130px; text: "单局最高"; color: Theme.text-muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: board-list.preferred-height;
+
+                    board-list := VerticalLayout {
+                        width: parent.width;
+                        spacing: 0px;
+
+                        for row[idx] in root.stats: VerticalLayout {
+                            spacing: 0px;
+
+                            if idx > 0: Rectangle {
+                                height: 1px;
+                                background: Theme.border-subtle;
+                            }
+
+                            Rectangle {
+                                height: 54px;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    padding-left: 6px;
+                                    padding-right: 6px;
+                                    spacing: 16px;
+
+                                    Text {
+                                        width: 32px;
+                                        text: row.rank + "";
+                                        color: row.rank == 1 ? Theme.accent : Theme.text-muted;
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+
+                                    HorizontalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 12px;
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            CircularAvatar {
+                                                avatar-size: 34px;
+                                                has-avatar: row.has-avatar;
+                                                avatar-image: row.avatar;
+                                                initial: row.initial;
+                                                is-host: row.is-host;
+                                                accent-ring: row.factor-boosted;
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 10px;
+                                            alignment: start;
+                                            Text {
+                                                text: row.name;
+                                                color: Theme.text-primary;
+                                                font-size: 14px;
+                                                font-weight: 600;
+                                                vertical-alignment: center;
+                                            }
+                                            if row.factor-boosted: Text {
+                                                text: row.factor-text;
+                                                color: Theme.accent;
+                                                font-size: 12px;
+                                                font-weight: 600;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        width: 70px;
+                                        text: row.games-text;
+                                        color: Theme.text-secondary;
+                                        font-size: 14px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        width: 120px;
+                                        text: row.wins-rate-text;
+                                        color: row.rank == 1 ? Theme.accent : Theme.text-primary;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        width: 130px;
+                                        text: row.avg-raw-text;
+                                        color: Theme.text-primary;
+                                        font-size: 14px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        width: 130px;
+                                        text: row.max-raw-text;
+                                        color: Theme.text-secondary;
+                                        font-size: 14px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.history.length > 0: VerticalLayout {
+                            padding-top: 16px;
+                            spacing: 6px;
+
+                            Text {
+                                text: "近期记录";
+                                color: Theme.text-muted;
+                                font-size: 11px;
+                                font-weight: 600;
+                            }
+
+                            for h in root.history: HorizontalLayout {
+                                height: 26px;
+                                spacing: 14px;
+
+                                Text {
+                                    width: 54px;
+                                    text: h.round-label;
+                                    color: h.is-remake ? Theme.amber : Theme.text-secondary;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: h.summary-text;
+                                    color: Theme.text-secondary;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
